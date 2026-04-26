@@ -1,0 +1,419 @@
+--[[
+Custom Roblox UI Library
+Simple, lightweight UI framework for admin scripts
+]]--
+
+local Library = {}
+local UserInputService = game:GetService("UserInputService")
+
+-- Create Main Container
+function Library:CreateWindow(title)
+    local window = {}
+    window.Title = title
+    window.Folders = {}
+    
+    -- Create ScreenGui
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "AdminGui"
+    screenGui.ResetOnSpawn = false
+    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    screenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+    window.ScreenGui = screenGui
+    
+    -- Create Main Frame
+    local mainFrame = Instance.new("Frame")
+    mainFrame.Name = "MainFrame"
+    mainFrame.Size = UDim2.new(0, 400, 0, 500)
+    mainFrame.Position = UDim2.new(0.5, -200, 0.5, -250)
+    mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Parent = screenGui
+    
+    -- Add Drag functionality
+    local dragging = false
+    local dragStart
+    local dragPos
+    
+    mainFrame.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            dragPos = mainFrame.Position
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input, gameProcessed)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            local delta = input.Position - dragStart
+            mainFrame.Position = UDim2.new(dragPos.X.Scale, dragPos.X.Offset + delta.X, dragPos.Y.Scale, dragPos.Y.Offset + delta.Y)
+        end
+    end)
+    
+    UserInputService.InputEnded:Connect(function(input, gameProcessed)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+    
+    -- Title Bar
+    local titleBar = Instance.new("Frame")
+    titleBar.Name = "TitleBar"
+    titleBar.Size = UDim2.new(1, 0, 0, 40)
+    titleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+    titleBar.BorderSizePixel = 0
+    titleBar.Parent = mainFrame
+    
+    local titleLabel = Instance.new("TextLabel")
+    titleLabel.Name = "Title"
+    titleLabel.Size = UDim2.new(1, -80, 1, 0)
+    titleLabel.BackgroundTransparency = 1
+    titleLabel.Text = title
+    titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    titleLabel.TextSize = 18
+    titleLabel.Font = Enum.Font.GothamBold
+    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    titleLabel.TextScaled = false
+    titleLabel.Parent = titleBar
+    
+    -- Close Button
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Name = "CloseBtn"
+    closeBtn.Size = UDim2.new(0, 40, 0, 40)
+    closeBtn.Position = UDim2.new(1, -40, 0, 0)
+    closeBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeBtn.TextSize = 20
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.Text = "X"
+    closeBtn.BorderSizePixel = 0
+    closeBtn.Parent = titleBar
+    closeBtn.MouseButton1Click:Connect(function()
+        screenGui:Destroy()
+    end)
+    
+    -- Minimize Button
+    local minBtn = Instance.new("TextButton")
+    minBtn.Name = "MinBtn"
+    minBtn.Size = UDim2.new(0, 40, 0, 40)
+    minBtn.Position = UDim2.new(1, -80, 0, 0)
+    minBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+    minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    minBtn.TextSize = 20
+    minBtn.Font = Enum.Font.GothamBold
+    minBtn.Text = "_"
+    minBtn.BorderSizePixel = 0
+    minBtn.Parent = titleBar
+    
+    local minimized = false
+    minBtn.MouseButton1Click:Connect(function()
+        minimized = not minimized
+        if minimized then
+            mainFrame.Size = UDim2.new(0, 400, 0, 40)
+        else
+            mainFrame.Size = UDim2.new(0, 400, 0, 500)
+        end
+    end)
+    
+    -- Content Frame with Scroll
+    local scrollFrame = Instance.new("ScrollingFrame")
+    scrollFrame.Name = "ScrollFrame"
+    scrollFrame.Size = UDim2.new(1, 0, 1, -40)
+    scrollFrame.Position = UDim2.new(0, 0, 0, 40)
+    scrollFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    scrollFrame.BorderSizePixel = 0
+    scrollFrame.ScrollBarThickness = 6
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+    scrollFrame.Parent = mainFrame
+    
+    local uiListLayout = Instance.new("UIListLayout")
+    uiListLayout.Parent = scrollFrame
+    uiListLayout.Padding = UDim.new(0, 5)
+    uiListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    
+    scrollFrame.ChildAdded:Connect(function()
+        scrollFrame.CanvasSize = UDim2.new(0, 0, 0, uiListLayout.AbsoluteContentSize.Y)
+    end)
+    
+    -- Create Folder Function
+    function window:CreateFolder(folderName)
+        local folder = {}
+        folder.Name = folderName
+        folder.Elements = {}
+        folder.Open = true
+        
+        -- Folder Container
+        local folderFrame = Instance.new("Frame")
+        folderFrame.Name = folderName
+        folderFrame.Size = UDim2.new(1, -10, 0, 30)
+        folderFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        folderFrame.BorderSizePixel = 0
+        folderFrame.Parent = scrollFrame
+        
+        -- Folder Header
+        local folderHeader = Instance.new("TextButton")
+        folderHeader.Name = "Header"
+        folderHeader.Size = UDim2.new(1, 0, 0, 30)
+        folderHeader.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        folderHeader.TextColor3 = Color3.fromRGB(255, 255, 255)
+        folderHeader.TextSize = 14
+        folderHeader.Font = Enum.Font.Gotham
+        folderHeader.Text = "▼ " .. folderName
+        folderHeader.BorderSizePixel = 0
+        folderHeader.Parent = folderFrame
+        
+        -- Content Frame
+        local contentFrame = Instance.new("Frame")
+        contentFrame.Name = "Content"
+        contentFrame.Size = UDim2.new(1, 0, 0, 0)
+        contentFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+        contentFrame.BorderSizePixel = 0
+        contentFrame.Parent = folderFrame
+        contentFrame.ClipsDescendants = true
+        
+        local contentLayout = Instance.new("UIListLayout")
+        contentLayout.Parent = contentFrame
+        contentLayout.Padding = UDim.new(0, 5)
+        contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        
+        local expanded = true
+        folderHeader.MouseButton1Click:Connect(function()
+            expanded = not expanded
+            folderHeader.Text = (expanded and "▼ " or "► ") .. folderName
+            if expanded then
+                folderFrame.Size = UDim2.new(1, -10, 0, 30 + contentLayout.AbsoluteContentSize.Y + 10)
+            else
+                folderFrame.Size = UDim2.new(1, -10, 0, 30)
+            end
+        end)
+        
+        -- Update folder size when children change
+        contentFrame.ChildAdded:Connect(function()
+            if expanded then
+                folderFrame.Size = UDim2.new(1, -10, 0, 30 + contentLayout.AbsoluteContentSize.Y + 10)
+            end
+        end)
+        
+        -- Box Input
+        function folder:Box(label, inputType, callback)
+            local boxFrame = Instance.new("Frame")
+            boxFrame.Size = UDim2.new(1, -10, 0, 50)
+            boxFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+            boxFrame.BorderSizePixel = 0
+            boxFrame.Parent = contentFrame
+            
+            local labelGui = Instance.new("TextLabel")
+            labelGui.Size = UDim2.new(1, 0, 0, 20)
+            labelGui.BackgroundTransparency = 1
+            labelGui.Text = label
+            labelGui.TextColor3 = Color3.fromRGB(200, 200, 200)
+            labelGui.TextSize = 12
+            labelGui.Font = Enum.Font.Gotham
+            labelGui.TextXAlignment = Enum.TextXAlignment.Left
+            labelGui.Parent = boxFrame
+            
+            local textBox = Instance.new("TextBox")
+            textBox.Size = UDim2.new(1, -10, 0, 20)
+            textBox.Position = UDim2.new(0, 5, 0, 25)
+            textBox.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+            textBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+            textBox.TextSize = 12
+            textBox.Font = Enum.Font.Gotham
+            textBox.BorderSizePixel = 1
+            textBox.BorderColor3 = Color3.fromRGB(70, 70, 70)
+            textBox.Parent = boxFrame
+            
+            textBox.FocusLost:Connect(function(enterPressed)
+                if enterPressed then
+                    if inputType == "number" then
+                        callback(tonumber(textBox.Text) or 0)
+                    else
+                        callback(textBox.Text)
+                    end
+                    textBox.Text = ""
+                end
+            end)
+        end
+        
+        -- Button
+        function folder:Button(text, callback)
+            local button = Instance.new("TextButton")
+            button.Size = UDim2.new(1, -10, 0, 30)
+            button.BackgroundColor3 = Color3.fromRGB(60, 120, 200)
+            button.TextColor3 = Color3.fromRGB(255, 255, 255)
+            button.TextSize = 13
+            button.Font = Enum.Font.GothamBold
+            button.Text = text
+            button.BorderSizePixel = 0
+            button.Parent = contentFrame
+            
+            button.MouseButton1Click:Connect(callback)
+            button.MouseEnter:Connect(function()
+                button.BackgroundColor3 = Color3.fromRGB(80, 140, 220)
+            end)
+            button.MouseLeave:Connect(function()
+                button.BackgroundColor3 = Color3.fromRGB(60, 120, 200)
+            end)
+        end
+        
+        -- Toggle
+        function folder:Toggle(text, callback)
+            local toggleFrame = Instance.new("Frame")
+            toggleFrame.Size = UDim2.new(1, -10, 0, 30)
+            toggleFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+            toggleFrame.BorderSizePixel = 0
+            toggleFrame.Parent = contentFrame
+            
+            local toggleLabel = Instance.new("TextLabel")
+            toggleLabel.Size = UDim2.new(1, -40, 0, 30)
+            toggleLabel.BackgroundTransparency = 1
+            toggleLabel.Text = text
+            toggleLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+            toggleLabel.TextSize = 13
+            toggleLabel.Font = Enum.Font.Gotham
+            toggleLabel.TextXAlignment = Enum.TextXAlignment.Left
+            toggleLabel.Parent = toggleFrame
+            
+            local toggleButton = Instance.new("TextButton")
+            toggleButton.Size = UDim2.new(0, 40, 0, 20)
+            toggleButton.Position = UDim2.new(1, -45, 0.5, -10)
+            toggleButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+            toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+            toggleButton.TextSize = 10
+            toggleButton.Font = Enum.Font.GothamBold
+            toggleButton.Text = "OFF"
+            toggleButton.BorderSizePixel = 0
+            toggleButton.Parent = toggleFrame
+            
+            local toggled = false
+            toggleButton.MouseButton1Click:Connect(function()
+                toggled = not toggled
+                toggleButton.BackgroundColor3 = toggled and Color3.fromRGB(50, 200, 50) or Color3.fromRGB(200, 50, 50)
+                toggleButton.Text = toggled and "ON" or "OFF"
+                callback(toggled)
+            end)
+        end
+        
+        -- Dropdown
+        function folder:Dropdown(label, options, searchable, callback)
+            local dropdownFrame = Instance.new("Frame")
+            dropdownFrame.Size = UDim2.new(1, -10, 0, 60)
+            dropdownFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+            dropdownFrame.BorderSizePixel = 0
+            dropdownFrame.Parent = contentFrame
+            
+            local labelGui = Instance.new("TextLabel")
+            labelGui.Size = UDim2.new(1, 0, 0, 20)
+            labelGui.BackgroundTransparency = 1
+            labelGui.Text = label
+            labelGui.TextColor3 = Color3.fromRGB(200, 200, 200)
+            labelGui.TextSize = 12
+            labelGui.Font = Enum.Font.Gotham
+            labelGui.TextXAlignment = Enum.TextXAlignment.Left
+            labelGui.Parent = dropdownFrame
+            
+            local dropButton = Instance.new("TextButton")
+            dropButton.Size = UDim2.new(1, -10, 0, 20)
+            dropButton.Position = UDim2.new(0, 5, 0, 25)
+            dropButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+            dropButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+            dropButton.TextSize = 12
+            dropButton.Font = Enum.Font.Gotham
+            dropButton.Text = "Select..."
+            dropButton.BorderSizePixel = 1
+            dropButton.BorderColor3 = Color3.fromRGB(70, 70, 70)
+            dropButton.Parent = dropdownFrame
+            
+            local dropList = Instance.new("ScrollingFrame")
+            dropList.Name = "DropList"
+            dropList.Size = UDim2.new(1, -10, 0, 0)
+            dropList.Position = UDim2.new(0, 5, 0, 50)
+            dropList.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+            dropList.BorderSizePixel = 1
+            dropList.BorderColor3 = Color3.fromRGB(70, 70, 70)
+            dropList.ScrollBarThickness = 4
+            dropList.Visible = false
+            dropList.CanvasSize = UDim2.new(0, 0, 0, 0)
+            dropList.Parent = dropdownFrame
+            
+            local listLayout = Instance.new("UIListLayout")
+            listLayout.Parent = dropList
+            listLayout.Padding = UDim.new(0, 2)
+            listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+            
+            local opened = false
+            dropButton.MouseButton1Click:Connect(function()
+                opened = not opened
+                if opened then
+                    dropList.Visible = true
+                    dropList.Size = UDim2.new(1, -10, 0, math.min(#options * 25, 100))
+                else
+                    dropList.Visible = false
+                    dropList.Size = UDim2.new(1, -10, 0, 0)
+                end
+            end)
+            
+            for _, option in ipairs(options) do
+                local optionBtn = Instance.new("TextButton")
+                optionBtn.Size = UDim2.new(1, 0, 0, 25)
+                optionBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+                optionBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+                optionBtn.TextSize = 12
+                optionBtn.Font = Enum.Font.Gotham
+                optionBtn.Text = option
+                optionBtn.BorderSizePixel = 0
+                optionBtn.Parent = dropList
+                
+                optionBtn.MouseButton1Click:Connect(function()
+                    dropButton.Text = option
+                    callback(option)
+                    opened = false
+                    dropList.Visible = false
+                end)
+                
+                optionBtn.MouseEnter:Connect(function()
+                    optionBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+                end)
+                optionBtn.MouseLeave:Connect(function()
+                    optionBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+                end)
+            end
+            
+            dropList.ChildAdded:Connect(function()
+                dropList.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y)
+            end)
+        end
+        
+        -- Label
+        function folder:Label(text, properties)
+            local labelFrame = Instance.new("Frame")
+            labelFrame.Size = UDim2.new(1, -10, 0, 30)
+            labelFrame.BackgroundColor3 = properties.BgColor or Color3.fromRGB(40, 40, 40)
+            labelFrame.BorderSizePixel = 0
+            labelFrame.Parent = contentFrame
+            
+            local label = Instance.new("TextLabel")
+            label.Size = UDim2.new(1, 0, 1, 0)
+            label.BackgroundTransparency = 1
+            label.Text = text
+            label.TextColor3 = properties.TextColor or Color3.fromRGB(255, 255, 255)
+            label.TextSize = properties.TextSize or 14
+            label.Font = Enum.Font.GothamBold
+            label.Parent = labelFrame
+        end
+        
+        -- Destroy GUI
+        function folder:DestroyGui()
+            self:Button("Destroy GUI", function()
+                screenGui:Destroy()
+            end)
+        end
+        
+        table.insert(window.Folders, folder)
+        return folder
+    end
+    
+    return window
+end
+
+return Library
